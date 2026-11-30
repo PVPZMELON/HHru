@@ -258,9 +258,9 @@ function App() {
         {!['Обзор', 'Каталог вакансий', 'Зарплаты', 'Навыки', 'География', 'Прогноз', 'Что выучить', 'Качество данных', 'Личный кабинет'].includes(page) && <section className="coming-soon"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h2>{page}</h2><p>Этот раздел подключается к серверным данным. Пока можно исследовать реальные вакансии и базовые аналитические показатели.</p><button className="primary-button" onClick={() => setPage('Каталог вакансий')}>Перейти к вакансиям <ArrowUpRight size={17}/></button></section>}
         <footer className="footer"><span>HHRU MARKET INTELLIGENCE</span><span>Данные → Аналитика → Решения</span></footer>
       </main>
-    </div>
     {authOpen && <AuthDialog apiBase={API_BASE} onClose={() => setAuthOpen(false)} onAuthenticated={(user) => { setAccount(user); setAuthOpen(false); void loadFavorites().catch(() => undefined) }}/>}
     <SupportWidget apiBase={API_BASE}/>
+    </div>
   )
 }
 
