@@ -4,7 +4,7 @@ import { SalaryPage, SkillsPage, GeographyPage, ForecastPage, LearningPage, Qual
 import type { SharedFilters } from './AnalyticsPages'
 import {
   Activity, ArrowUpRight, BriefcaseBusiness, ChartNoAxesCombined,
-  Database, GraduationCap, Heart, LogOut, MapPinned, Search, Sparkles, UserRound, Wallet, X,
+  Database, GraduationCap, Heart, LogOut, MapPinned, MessageCircle, Search, Sparkles, UserRound, Wallet, X,
 } from 'lucide-react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
