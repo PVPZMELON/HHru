@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import text
 
 from src.db.session import get_engine
@@ -36,6 +36,40 @@ class LoginCredentials(BaseModel):
 class FavoriteUpdate(BaseModel):
     status: str = Field(pattern=r"^(saved|planned|applied|interview|offer|rejected)$")
     note: str | None = Field(default=None, max_length=1000)
+
+
+class SavedSearchInput(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    search_text: str = Field(default="", max_length=200)
+    region: str = Field(default="", max_length=120)
+    date_from: str = Field(default="", max_length=10)
+    date_to: str = Field(default="", max_length=10)
+    experience: str = Field(default="", max_length=80)
+    employment: str = Field(default="", max_length=80)
+    schedule: str = Field(default="", max_length=80)
+    skill: str = Field(default="", max_length=120)
+    salary_min_rub: int | None = Field(default=None, ge=0, le=100000000)
+    salary_max_rub: int | None = Field(default=None, ge=0, le=100000000)
+    salary_only: bool = False
+    sort: str = Field(default="published_desc", pattern=r"^(published_desc|published_asc|salary_desc|salary_asc|title_asc)$")
+
+    @field_validator("date_from", "date_to")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        if value:
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError as exc:
+                raise ValueError("Дата должна быть указана в формате ГГГГ-ММ-ДД") from exc
+        return value
+
+    @model_validator(mode="after")
+    def validate_period(self):
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("Дата начала периода не может быть позже даты окончания")
+        if self.salary_min_rub is not None and self.salary_max_rub is not None and self.salary_min_rub > self.salary_max_rub:
+            raise ValueError("Минимальная зарплата не может быть выше максимальной")
+        return self
 
 
 def _hash_password(password: str, salt: bytes | None = None) -> str:
@@ -249,3 +283,70 @@ def update_favorite(vacancy_id: int, body: FavoriteUpdate, user: dict = Depends(
         raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=503, detail="Не удалось обновить карточку вакансии") from exc
+
+
+def _saved_search_payload(row: dict) -> dict:
+    result = dict(row)
+    result["id"] = int(result["id"])
+    result["salary_only"] = bool(result["salary_only"])
+    result["salary_min_rub"] = int(result["salary_min_rub"]) if result["salary_min_rub"] is not None else None
+    result["salary_max_rub"] = int(result["salary_max_rub"]) if result["salary_max_rub"] is not None else None
+    if hasattr(result.get("created_at"), "isoformat"):
+        result["created_at"] = result["created_at"].isoformat()
+    return result
+
+
+@router.get("/me/saved-searches")
+def saved_searches(user: dict = Depends(current_user)):
+    try:
+        with get_engine().connect() as conn:
+            rows = conn.execute(text(
+                "SELECT id, name, search_text, region, date_from, date_to, experience, employment, "
+                "schedule, skill, salary_min_rub, salary_max_rub, salary_only, sort, created_at "
+                "FROM saved_searches WHERE user_id = :uid ORDER BY created_at DESC, id DESC"
+            ), {"uid": user["id"]}).mappings().all()
+        return {"items": [_saved_search_payload(row) for row in rows]}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Не удалось загрузить сохранённые поиски") from exc
+
+
+@router.post("/me/saved-searches", status_code=201)
+def create_saved_search(body: SavedSearchInput, user: dict = Depends(current_user),
+                        _origin: None = Depends(check_frontend_origin)):
+    if body.salary_min_rub is not None and body.salary_max_rub is not None and body.salary_min_rub > body.salary_max_rub:
+        raise HTTPException(status_code=422, detail="Минимальная зарплата не может быть выше максимальной")
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            count = conn.execute(text("SELECT count(*) FROM saved_searches WHERE user_id = :uid"),
+                                 {"uid": user["id"]}).scalar_one()
+            if count >= 20:
+                raise HTTPException(status_code=409, detail="Можно сохранить не более 20 поисков")
+            row = conn.execute(text(
+                "INSERT INTO saved_searches (user_id, name, search_text, region, date_from, date_to, experience, "
+                "employment, schedule, skill, salary_min_rub, salary_max_rub, salary_only, sort) "
+                "VALUES (:uid, :name, :search_text, :region, :date_from, :date_to, :experience, :employment, "
+                ":schedule, :skill, :salary_min_rub, :salary_max_rub, :salary_only, :sort) "
+                "RETURNING id, name, search_text, region, date_from, date_to, experience, employment, schedule, "
+                "skill, salary_min_rub, salary_max_rub, salary_only, sort, created_at"
+            ), {"uid": user["id"], **body.model_dump()}).mappings().one()
+        return _saved_search_payload(row)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Не удалось сохранить поиск") from exc
+
+
+@router.delete("/me/saved-searches/{search_id}", status_code=204)
+def delete_saved_search(search_id: int, user: dict = Depends(current_user),
+                        _origin: None = Depends(check_frontend_origin)):
+    try:
+        with get_engine().begin() as conn:
+            result = conn.execute(text("DELETE FROM saved_searches WHERE id = :id AND user_id = :uid"),
+                                  {"id": search_id, "uid": user["id"]})
+            if result.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Сохранённый поиск не найден")
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Не удалось удалить сохранённый поиск") from exc

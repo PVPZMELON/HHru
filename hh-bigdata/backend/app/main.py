@@ -128,6 +128,7 @@ def filter_options():
         "origins": data["origins"],
         "date_min": data["date_min"].isoformat() if data["date_min"] else None,
         "date_max": data["date_max"].isoformat() if data["date_max"] else None,
+        "last_updated": _json_value(data["last_updated"]),
         "total": data["total"],
     }
 
@@ -232,7 +233,10 @@ def vacancies(
     skills: list[str] = Query(default=[]),
     experience: list[str] = Query(default=[]),
     employment: list[str] = Query(default=[]),
+    schedule: list[str] = Query(default=[]),
     salary_min_rub: float | None = Query(default=None, ge=0, le=100000000),
+    salary_max_rub: float | None = Query(default=None, ge=0, le=100000000),
+    salary_only: bool = False,
     sort: str = "published_desc",
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
@@ -240,6 +244,8 @@ def vacancies(
     """Поиск и постраничный каталог вакансий на стороне БД."""
     from src.analytics import queries
 
+    if salary_min_rub is not None and salary_max_rub is not None and salary_min_rub > salary_max_rub:
+        raise HTTPException(status_code=400, detail="Минимальная зарплата не может быть выше максимальной")
     flt = _filters(date_from, date_to, region, role, origin)
     sort_label = _SORT_ALIASES.get(sort, sort)
     if sort_label not in queries.SORT_OPTIONS:
@@ -249,7 +255,10 @@ def vacancies(
         skills=tuple(skills),
         experience=tuple(experience),
         employment=tuple(employment),
+        schedules=tuple(schedule),
         salary_min_rub=salary_min_rub,
+        salary_max_rub=salary_max_rub,
+        salary_only=salary_only,
         sort=sort_label,
     )
     offset = (page - 1) * page_size
@@ -413,7 +422,9 @@ def regions_analytics(
     _options, vacancies, _skills = _analytics_data(flt)
     basis = metrics.default_basis(vacancies)
     pool = metrics.salary_pool(vacancies, basis)
-    grouped = metrics.group_summary(vacancies, pool, "region_name").head(limit)
+    grouped = metrics.group_summary(vacancies, pool, "region_name").sort_values(
+        "vacancies", ascending=False, kind="stable"
+    ).head(limit)
     items = [
         {"region": _json_value(row["region_name"]), "vacancies": int(row["vacancies"]),
          "salary_disclosure_share": _json_value(row["salary_share"]),

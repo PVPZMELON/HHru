@@ -26,13 +26,16 @@ def filter_options(conn) -> dict:
     roles = query_df(conn, "SELECT DISTINCT role_name AS v FROM v_vacancy_flat WHERE role_name IS NOT NULL ORDER BY 1")
     origins = query_df(conn, "SELECT DISTINCT data_origin AS v FROM v_vacancy_flat ORDER BY 1")
     dates = query_df(conn, "SELECT min(published_at) AS d_min, max(published_at) AS d_max, count(*) AS n FROM v_vacancy_flat")
+    updated = query_df(conn, "SELECT max(last_seen_at) AS updated_at FROM vacancies")
     d_min, d_max = dates["d_min"].iloc[0], dates["d_max"].iloc[0]
+    updated_at = updated["updated_at"].iloc[0]
     return {
         "regions": regions["v"].tolist(),
         "roles": roles["v"].tolist(),
         "origins": origins["v"].tolist(),
         "date_min": None if pd.isna(d_min) else d_min.date(),
         "date_max": None if pd.isna(d_max) else d_max.date(),
+        "last_updated": None if pd.isna(updated_at) else updated_at,
         "total": int(dates["n"].iloc[0]),
     }
 
@@ -72,7 +75,10 @@ class CatalogQuery:
     skills: tuple[str, ...] = ()          # вакансия должна содержать ВСЕ перечисленные навыки
     experience: tuple[str, ...] = ()
     employment: tuple[str, ...] = ()
+    schedules: tuple[str, ...] = ()
     salary_min_rub: float | None = None   # верхняя известная граница зарплаты (RUB) не меньше значения
+    salary_max_rub: float | None = None
+    salary_only: bool = False
     sort: str = "Дата публикации (новые)"
 
 
@@ -90,11 +96,20 @@ def _catalog_where(flt: Filters, q: CatalogQuery) -> tuple[str, dict]:
         parts.append(f"v.experience IN {in_clause('q_exp', q.experience, params)}")
     if q.employment:
         parts.append(f"v.employment IN {in_clause('q_emp', q.employment, params)}")
-    if q.salary_min_rub:
-        parts.append("v.salary_currency = 'RUB' AND v.salary_kind <> 'invalid' "
+    if q.schedules:
+        parts.append(f"v.schedule IN {in_clause('q_schedule', q.schedules, params)}")
+    if q.salary_only:
+        parts.append("v.salary_kind NOT IN ('none', 'invalid')")
+    if q.salary_min_rub is not None:
+        parts.append("v.salary_currency = 'RUB' AND v.salary_kind NOT IN ('none', 'invalid') "
                      "AND CASE WHEN COALESCE(v.salary_from, 0) >= COALESCE(v.salary_to, 0) "
                      "THEN COALESCE(v.salary_from, 0) ELSE COALESCE(v.salary_to, 0) END >= :q_sal")
         params["q_sal"] = q.salary_min_rub
+    if q.salary_max_rub is not None:
+        parts.append("v.salary_currency = 'RUB' AND v.salary_kind NOT IN ('none', 'invalid') "
+                     "AND CASE WHEN COALESCE(v.salary_from, 0) <= COALESCE(v.salary_to, 0) "
+                     "THEN COALESCE(v.salary_from, 0) ELSE COALESCE(v.salary_to, 0) END <= :q_sal_max")
+        params["q_sal_max"] = q.salary_max_rub
     if q.skills:
         marks = in_clause("q_skill", sorted(set(q.skills)), params)
         parts.append(
@@ -144,8 +159,10 @@ def catalog_facets(conn) -> dict:
     """Значения для фильтров каталога."""
     exp = query_df(conn, "SELECT DISTINCT experience AS v FROM vacancies WHERE experience IS NOT NULL ORDER BY 1")
     emp = query_df(conn, "SELECT DISTINCT employment AS v FROM vacancies WHERE employment IS NOT NULL ORDER BY 1")
+    schedules = query_df(conn, "SELECT DISTINCT schedule AS v FROM vacancies WHERE schedule IS NOT NULL ORDER BY 1")
     skills = query_df(conn, "SELECT name AS v FROM skills ORDER BY 1")
-    return {"experience": exp["v"].tolist(), "employment": emp["v"].tolist(), "skills": skills["v"].tolist()}
+    return {"experience": exp["v"].tolist(), "employment": emp["v"].tolist(),
+            "schedules": schedules["v"].tolist(), "skills": skills["v"].tolist()}
 
 
 # ---------- качество данных и конвейер ----------
