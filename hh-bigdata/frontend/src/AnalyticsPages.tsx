@@ -121,7 +121,7 @@ type QualityData = {
 }
 
 export function QualityPage() {
-  const { data, error, loading } = useAnalytics<QualityData>('/api/v1/quality', '')
+  const { data, error, loading } = useAnalytics<QualityData>('/api/v1/quality', { region: '', dateFrom: '', dateTo: '' })
   return <section className="analytics-page"><header className="section-heading"><div><span className="eyebrow">КОНТРОЛЬ ДАННЫХ</span><h2>Качество и ETL</h2><p>Пропуски, источники и история сборов доступны для просмотра. Обновление данных запускает администратор.</p></div></header>
     <State loading={loading} error={error} empty={!loading && !error && !data?.total_vacancies}/>
     {data && <><div className="kpi-grid analytics-kpis"><Metric label="ВАКАНСИЙ В БАЗЕ" value={data.total_vacancies.toLocaleString('ru-RU')}/><Metric label="ИСТОЧНИКОВ" value={data.sources.length.toLocaleString('ru-RU')}/><Metric label="ЗАПУСКОВ ETL" value={data.runs.length.toLocaleString('ru-RU')}/><Metric label="ПРОБЛЕМ В ПОСЛЕДНЕМ ЗАПУСКЕ" value={data.latest_issues.reduce((sum, item) => sum + item.count, 0).toLocaleString('ru-RU')}/></div>
