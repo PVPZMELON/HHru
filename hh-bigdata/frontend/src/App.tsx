@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { SalaryPage, SkillsPage, GeographyPage, ForecastPage, LearningPage, QualityPage } from './AnalyticsPages'
 import {
   Activity, ArrowUpRight, BriefcaseBusiness, ChartNoAxesCombined,
-  Database, GraduationCap, Heart, LogOut, MapPinned, MessageCircle, Search, Send, Sparkles, UserRound, Wallet, X,
+  Database, GraduationCap, Heart, LogOut, MapPinned, Search, Sparkles, UserRound, Wallet, X,
 } from 'lucide-react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
@@ -259,7 +259,6 @@ function App() {
         <footer className="footer"><span>HHRU MARKET INTELLIGENCE</span><span>Данные → Аналитика → Решения</span></footer>
       </main>
     {authOpen && <AuthDialog apiBase={API_BASE} onClose={() => setAuthOpen(false)} onAuthenticated={(user) => { setAccount(user); setAuthOpen(false); void loadFavorites().catch(() => undefined) }}/>}
-    <SupportWidget apiBase={API_BASE}/>
     </div>
   )
 }
@@ -288,36 +287,6 @@ function AuthDialog({ apiBase, onClose, onAuthenticated }: { apiBase: string; on
   }
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="icon-button modal-close" aria-label="Закрыть" onClick={onClose}><X size={18}/></button><span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h2 id="auth-title">{mode === 'login' ? 'С возвращением' : 'Создать аккаунт'}</h2><p>{mode === 'login' ? 'Войдите, чтобы открыть избранное и отклики.' : 'Сохраняйте вакансии и ведите список откликов.'}</p><form onSubmit={(event) => void submit(event)}>{mode === 'register' && <label>Как к вам обращаться<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} autoComplete="name" placeholder="Имя"/></label>}<label>Email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" placeholder="name@example.com"/></label><label>Пароль<input type="password" required minLength={mode === 'register' ? 10 : 1} maxLength={200} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} placeholder={mode === 'register' ? 'Не менее 10 символов' : 'Ваш пароль'}/></label>{error && <p className="error-panel">{error}</p>}<button className="primary-button auth-submit" disabled={busy}>{busy ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</button></form><button className="auth-switch" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>{mode === 'login' ? 'Нет аккаунта? Создать' : 'Уже зарегистрированы? Войти'}</button></section></div>
-}
-
-function SupportWidget({ apiBase }: { apiBase: string }) {
-  type ChatLine = { role: 'user' | 'assistant'; content: string }
-  const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<ChatLine[]>([{ role: 'assistant', content: 'Здравствуйте! Я помогу разобраться с каталогом вакансий, фильтрами и аналитикой сайта.' }])
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const sendMessage = async (event: FormEvent) => {
-    event.preventDefault()
-    const question = message.trim()
-    if (!question || busy) return
-    const prior = messages.slice(1).slice(-8)
-    setMessages((items) => [...items, { role: 'user', content: question }])
-    setMessage(''); setBusy(true)
-    try {
-      const response = await fetch(`${apiBase}/api/v1/support/chat`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
-        body: JSON.stringify({ message: question, history: prior }),
-      })
-      const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body?.detail ?? 'Поддержка временно недоступна')
-      setMessages((items) => [...items, { role: 'assistant', content: String(body.answer) }])
-    } catch (reason) {
-      setMessages((items) => [...items, { role: 'assistant', content: reason instanceof Error ? reason.message : 'Не удалось отправить вопрос' }])
-    } finally { setBusy(false) }
-  }
-
-  return <><button className="support-launcher" aria-label={open ? 'Закрыть поддержку' : 'Открыть ИИ-поддержку'} onClick={() => setOpen((value) => !value)}>{open ? <X size={21}/> : <MessageCircle size={21}/>}</button>{open && <section className="support-panel" aria-label="ИИ-поддержка"><header><div><strong>Поддержка сайта</strong><small>Ответы про каталог и аналитику</small></div><button className="icon-button" aria-label="Закрыть поддержку" onClick={() => setOpen(false)}><X size={17}/></button></header><div className="support-messages" aria-live="polite">{messages.map((item, index) => <p key={`${index}-${item.role}`} className={`chat-bubble ${item.role}`}>{item.content}</p>)}{busy && <p className="chat-bubble assistant">Печатает…</p>}</div><p className="support-privacy">Сообщение отправляется ИИ-провайдеру для подготовки ответа.</p><form onSubmit={(event) => void sendMessage(event)}><textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={1200} rows={2} placeholder="Напишите вопрос…" aria-label="Ваш вопрос"/><button aria-label="Отправить вопрос" disabled={busy || !message.trim()}><Send size={16}/></button></form></section>}</>
 }
 
 export default App
