@@ -3,13 +3,14 @@ import type { FormEvent } from 'react'
 import { SalaryPage, SkillsPage, GeographyPage, ForecastPage, LearningPage, QualityPage } from './AnalyticsPages'
 import {
   Activity, ArrowUpRight, BriefcaseBusiness, ChartNoAxesCombined,
-  Database, GraduationCap, MapPinned, Search, Sparkles, Wallet,
+  Database, GraduationCap, Heart, LogOut, MapPinned, Search, Send, Sparkles, UserRound, Wallet, X,
 } from 'lucide-react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 type ApiState = 'checking' | 'online' | 'offline'
-type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Что выучить' | 'Прогноз' | 'Качество данных'
+type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Что выучить' | 'Прогноз' | 'Качество данных' | 'Личный кабинет'
+type Account = { id: number; email: string; display_name: string | null }
 
 type Overview = {
   sample: { vacancies: number; employers: number }
@@ -33,6 +34,7 @@ type Vacancy = {
   data_origin: string
   skills: string[]
 }
+type FavoriteVacancy = Vacancy & { status: 'saved' | 'planned' | 'applied' | 'interview' | 'offer' | 'rejected'; note: string | null }
 
 type CatalogResponse = { items: Vacancy[]; total: number; page: number; page_size: number }
 type Facets = { experience: string[]; employment: string[]; skills: string[] }
@@ -71,6 +73,71 @@ function App() {
   const [sort, setSort] = useState('published_desc')
   const [pageNumber, setPageNumber] = useState(1)
   const [loadingCatalog, setLoadingCatalog] = useState(false)
+  const [account, setAccount] = useState<Account | null>(null)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [favoriteIds, setFavoriteIds] = useState<number[]>([])
+  const [favoriteItems, setFavoriteItems] = useState<FavoriteVacancy[]>([])
+  const [accountError, setAccountError] = useState('')
+  const [accountLoading, setAccountLoading] = useState(false)
+
+  const loadFavorites = async () => {
+    const response = await fetch(`${API_BASE}/api/v1/me/favorites`, { credentials: 'include' })
+    if (!response.ok) throw new Error('Не удалось загрузить избранное')
+    const data = await response.json() as { items: FavoriteVacancy[] }
+    setFavoriteItems(data.items)
+    setFavoriteIds(data.items.map((item) => item.id))
+  }
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
+      .then((response) => response.ok ? response.json() as Promise<Account> : null)
+      .then((user) => { if (user) { setAccount(user); void loadFavorites().catch(() => undefined) } })
+      .catch(() => undefined)
+  }, [])
+
+  const toggleFavorite = async (vacancyId: number) => {
+    if (!account) { setAuthOpen(true); return }
+    setAccountError('')
+    const removing = favoriteIds.includes(vacancyId)
+    const response = await fetch(`${API_BASE}/api/v1/me/favorites/${vacancyId}`, {
+      method: removing ? 'DELETE' : 'POST', credentials: 'include',
+    })
+    if (!response.ok) {
+      const body = await response.json().catch(() => null)
+      setAccountError(body?.detail ?? 'Не удалось изменить избранное')
+      return
+    }
+    if (removing) {
+      setFavoriteIds((ids) => ids.filter((id) => id !== vacancyId))
+      setFavoriteItems((items) => items.filter((item) => item.id !== vacancyId))
+    } else {
+      setFavoriteIds((ids) => [...ids, vacancyId])
+      try { await loadFavorites() } catch { /* next profile visit can reload the list */ }
+    }
+  }
+
+  const updateFavorite = async (favorite: FavoriteVacancy, status: FavoriteVacancy['status'], note: string) => {
+    const response = await fetch(`${API_BASE}/api/v1/me/favorites/${favorite.id}`, {
+      method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, note }),
+    })
+    if (!response.ok) { setAccountError('Не удалось сохранить изменения карточки'); return }
+    setFavoriteItems((items) => items.map((item) => item.id === favorite.id ? { ...item, status, note: note || null } : item))
+  }
+
+  const openAccount = async () => {
+    if (!account) { setAuthOpen(true); return }
+    setPage('Личный кабинет')
+    setAccountError('')
+    setAccountLoading(true)
+    try { await loadFavorites() } catch { setAccountError('Не удалось загрузить избранное') }
+    finally { setAccountLoading(false) }
+  }
+
+  const logout = async () => {
+    await fetch(`${API_BASE}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => undefined)
+    setAccount(null); setFavoriteIds([]); setFavoriteItems([]); setPage('Обзор')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -141,7 +208,7 @@ function App() {
       </aside>
 
       <main className="main-content" id="top">
-        <header className="topbar"><span>АНАЛИТИКА РЫНКА ТРУДА</span><div className="api-status"><i className={apiState === 'online' ? 'dot online' : 'dot'}/>{apiState === 'checking' ? 'Проверяем API' : apiState === 'online' ? 'API доступен' : 'API не подключён'}</div></header>
+        <header className="topbar"><span>АНАЛИТИКА РЫНКА ТРУДА</span><div className="topbar-actions"><div className="api-status"><i className={apiState === 'online' ? 'dot online' : 'dot'}/>{apiState === 'checking' ? 'Проверяем API' : apiState === 'online' ? 'API доступен' : 'API не подключён'}</div><button className="account-button" onClick={() => void openAccount()}><UserRound size={15}/>{account ? (account.display_name || 'Личный кабинет') : 'Войти'}</button></div></header>
 
         {page === 'Обзор' && <>
           <section className="hero">
@@ -174,7 +241,7 @@ function App() {
           <div className="catalog-results">{catalog?.items.map((item) => <article className="vacancy-card" key={item.id}>
             <div className="vacancy-main"><div className="vacancy-meta"><span>{item.region_name ?? 'Регион не указан'}</span><span>{item.experience ?? 'Опыт не указан'}</span></div><h3>{item.title}</h3><p className="vacancy-employer">{item.employer_name ?? 'Работодатель не указан'}{item.employment ? ` · ${item.employment}` : ''}</p>
               <div className="skill-tags">{item.skills.slice(0, 6).map((name) => <span key={name}>{name}</span>)}</div></div>
-            <div className="vacancy-side"><strong>{item.salary.from !== null || item.salary.to !== null ? `${money(item.salary.from, item.salary.currency)} — ${money(item.salary.to, item.salary.currency)}` : 'Зарплата не указана'}</strong>{item.published_at && <small>{new Date(item.published_at).toLocaleDateString('ru-RU')}</small>}{item.url && <a href={item.url} target="_blank" rel="noreferrer">Открыть на hh.ru <ArrowUpRight size={14}/></a>}</div>
+            <div className="vacancy-side"><strong>{item.salary.from !== null || item.salary.to !== null ? `${money(item.salary.from, item.salary.currency)} — ${money(item.salary.to, item.salary.currency)}` : 'Зарплата не указана'}</strong>{item.published_at && <small>{new Date(item.published_at).toLocaleDateString('ru-RU')}</small>}<button className={favoriteIds.includes(item.id) ? 'favorite-button is-favorite' : 'favorite-button'} onClick={() => void toggleFavorite(item.id)} aria-label={favoriteIds.includes(item.id) ? 'Убрать из избранного' : 'Добавить в избранное'}><Heart size={15} fill={favoriteIds.includes(item.id) ? 'currentColor' : 'none'}/>{favoriteIds.includes(item.id) ? 'В избранном' : 'В избранное'}</button>{item.url && <a href={item.url} target="_blank" rel="noreferrer">Открыть на hh.ru <ArrowUpRight size={14}/></a>}</div>
           </article>)}</div>
           {catalog && !loadingCatalog && catalog.items.length === 0 && <p className="empty-panel">По заданным условиям вакансии не найдены.</p>}
           <div className="pagination"><span>Страница {pageNumber} из {pageCount}</span><div><button disabled={pageNumber <= 1} onClick={() => setPageNumber((n) => n - 1)}>Назад</button><button disabled={pageNumber >= pageCount} onClick={() => setPageNumber((n) => n + 1)}>Дальше</button></div></div>
@@ -186,11 +253,71 @@ function App() {
         {page === 'Прогноз' && <ForecastPage region={region}/>}
         {page === 'Что выучить' && <LearningPage region={region}/>}
         {page === 'Качество данных' && <QualityPage/>}
-        {!['Обзор', 'Каталог вакансий', 'Зарплаты', 'Навыки', 'География', 'Прогноз', 'Что выучить', 'Качество данных'].includes(page) && <section className="coming-soon"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h2>{page}</h2><p>Этот раздел подключается к серверным данным. Пока можно исследовать реальные вакансии и базовые аналитические показатели.</p><button className="primary-button" onClick={() => setPage('Каталог вакансий')}>Перейти к вакансиям <ArrowUpRight size={17}/></button></section>}
+        {page === 'Личный кабинет' && account && <section className="account-page"><header className="section-heading account-heading"><div><span className="eyebrow">ВАШ ПРОФИЛЬ</span><h2>{account.display_name || 'Личный кабинет'}</h2><p>{account.email}</p></div><button className="outline-button" onClick={() => void logout()}><LogOut size={15}/> Выйти</button></header>{accountError && <p className="error-panel">{accountError}</p>}<div className="account-section-title"><div><h3>Мои вакансии</h3><p>Сохраняйте интересные объявления и отмечайте этап отклика.</p></div><span>{favoriteItems.length} в избранном</span></div>{accountLoading ? <p className="loading-note">Загружаем избранное…</p> : favoriteItems.length === 0 ? <p className="empty-panel">Пока нет сохранённых вакансий. Добавьте интересные объявления в избранное из каталога.</p> : <div className="catalog-results">{favoriteItems.map((item) => <article className="vacancy-card favorite-card" key={item.id}><div className="vacancy-main"><div className="vacancy-meta"><span>{item.region_name ?? 'Регион не указан'}</span><span>{item.experience ?? 'Опыт не указан'}</span></div><h3>{item.title}</h3><p className="vacancy-employer">{item.employer_name ?? 'Работодатель не указан'}{item.employment ? ` · ${item.employment}` : ''}</p><div className="skill-tags">{item.skills.slice(0, 6).map((name) => <span key={name}>{name}</span>)}</div><label className="note-field">Моя заметка<textarea defaultValue={item.note ?? ''} maxLength={1000} placeholder="Например: откликнуться до пятницы" onBlur={(event) => void updateFavorite(item, item.status, event.currentTarget.value)}/></label></div><div className="vacancy-side"><label className="status-select-label">Статус отклика<select value={item.status} onChange={(event) => void updateFavorite(item, event.target.value as FavoriteVacancy['status'], item.note ?? '')}><option value="saved">Сохранено</option><option value="planned">Планирую отклик</option><option value="applied">Откликнулся</option><option value="interview">Собеседование</option><option value="offer">Получил оффер</option><option value="rejected">Отказ</option></select></label>{item.url && <a href={item.url} target="_blank" rel="noreferrer">Открыть на hh.ru <ArrowUpRight size={14}/></a>}<button className="remove-favorite" onClick={() => void toggleFavorite(item.id)}>Убрать из избранного</button></div></article>)}</div>}</section>}
+        {page === 'Личный кабинет' && !account && <section className="account-page"><p className="empty-panel">Войдите, чтобы открыть личный кабинет.</p><button className="primary-button" onClick={() => setAuthOpen(true)}>Войти</button></section>}
+        {!['Обзор', 'Каталог вакансий', 'Зарплаты', 'Навыки', 'География', 'Прогноз', 'Что выучить', 'Качество данных', 'Личный кабинет'].includes(page) && <section className="coming-soon"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h2>{page}</h2><p>Этот раздел подключается к серверным данным. Пока можно исследовать реальные вакансии и базовые аналитические показатели.</p><button className="primary-button" onClick={() => setPage('Каталог вакансий')}>Перейти к вакансиям <ArrowUpRight size={17}/></button></section>}
         <footer className="footer"><span>HHRU MARKET INTELLIGENCE</span><span>Данные → Аналитика → Решения</span></footer>
       </main>
     </div>
+    {authOpen && <AuthDialog apiBase={API_BASE} onClose={() => setAuthOpen(false)} onAuthenticated={(user) => { setAccount(user); setAuthOpen(false); void loadFavorites().catch(() => undefined) }}/>}
+    <SupportWidget apiBase={API_BASE}/>
   )
+}
+
+function AuthDialog({ apiBase, onClose, onAuthenticated }: { apiBase: string; onClose: () => void; onAuthenticated: (user: Account) => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setError(''); setBusy(true)
+    try {
+      const response = await fetch(`${apiBase}/api/v1/auth/${mode === 'register' ? 'register' : 'login'}`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, ...(mode === 'register' ? { display_name: displayName } : {}) }),
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body?.detail ?? 'Не удалось выполнить вход')
+      onAuthenticated(body as Account)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Сервис временно недоступен')
+    } finally { setBusy(false) }
+  }
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="icon-button modal-close" aria-label="Закрыть" onClick={onClose}><X size={18}/></button><span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h2 id="auth-title">{mode === 'login' ? 'С возвращением' : 'Создать аккаунт'}</h2><p>{mode === 'login' ? 'Войдите, чтобы открыть избранное и отклики.' : 'Сохраняйте вакансии и ведите список откликов.'}</p><form onSubmit={(event) => void submit(event)}>{mode === 'register' && <label>Как к вам обращаться<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} autoComplete="name" placeholder="Имя"/></label>}<label>Email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" placeholder="name@example.com"/></label><label>Пароль<input type="password" required minLength={mode === 'register' ? 10 : 1} maxLength={200} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} placeholder={mode === 'register' ? 'Не менее 10 символов' : 'Ваш пароль'}/></label>{error && <p className="error-panel">{error}</p>}<button className="primary-button auth-submit" disabled={busy}>{busy ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</button></form><button className="auth-switch" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>{mode === 'login' ? 'Нет аккаунта? Создать' : 'Уже зарегистрированы? Войти'}</button></section></div>
+}
+
+function SupportWidget({ apiBase }: { apiBase: string }) {
+  type ChatLine = { role: 'user' | 'assistant'; content: string }
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState<ChatLine[]>([{ role: 'assistant', content: 'Здравствуйте! Я помогу разобраться с каталогом вакансий, фильтрами и аналитикой сайта.' }])
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const sendMessage = async (event: FormEvent) => {
+    event.preventDefault()
+    const question = message.trim()
+    if (!question || busy) return
+    const prior = messages.slice(1).slice(-8)
+    setMessages((items) => [...items, { role: 'user', content: question }])
+    setMessage(''); setBusy(true)
+    try {
+      const response = await fetch(`${apiBase}/api/v1/support/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
+        body: JSON.stringify({ message: question, history: prior }),
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body?.detail ?? 'Поддержка временно недоступна')
+      setMessages((items) => [...items, { role: 'assistant', content: String(body.answer) }])
+    } catch (reason) {
+      setMessages((items) => [...items, { role: 'assistant', content: reason instanceof Error ? reason.message : 'Не удалось отправить вопрос' }])
+    } finally { setBusy(false) }
+  }
+
+  return <><button className="support-launcher" aria-label={open ? 'Закрыть поддержку' : 'Открыть ИИ-поддержку'} onClick={() => setOpen((value) => !value)}>{open ? <X size={21}/> : <MessageCircle size={21}/>}</button>{open && <section className="support-panel" aria-label="ИИ-поддержка"><header><div><strong>Поддержка сайта</strong><small>Ответы про каталог и аналитику</small></div><button className="icon-button" aria-label="Закрыть поддержку" onClick={() => setOpen(false)}><X size={17}/></button></header><div className="support-messages" aria-live="polite">{messages.map((item, index) => <p key={`${index}-${item.role}`} className={`chat-bubble ${item.role}`}>{item.content}</p>)}{busy && <p className="chat-bubble assistant">Печатает…</p>}</div><p className="support-privacy">Сообщение отправляется ИИ-провайдеру для подготовки ответа.</p><form onSubmit={(event) => void sendMessage(event)}><textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={1200} rows={2} placeholder="Напишите вопрос…" aria-label="Ваш вопрос"/><button aria-label="Отправить вопрос" disabled={busy || !message.trim()}><Send size={16}/></button></form></section>}</>
 }
 
 export default App

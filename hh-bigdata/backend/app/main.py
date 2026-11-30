@@ -15,13 +15,19 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+from .accounts import router as accounts_router  # noqa: E402
+from .support import router as support_router  # noqa: E402
+
+app.include_router(accounts_router)
+app.include_router(support_router)
+
 _origins = [item.strip() for item in os.getenv("FRONTEND_ORIGINS", "").split(",") if item.strip()]
 if _origins:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-Request-ID", "X-Admin-Token"],
     )
 

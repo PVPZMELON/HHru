@@ -34,7 +34,7 @@ def test_split_statements_ignores_comments():
 
 def test_migrations_applied_once(db):
     assert migrate(db) == []                                   # fixture уже применила все
-    assert scalar(db, "SELECT count(*) FROM schema_migrations") == 2
+    assert scalar(db, "SELECT count(*) FROM schema_migrations") == 3
     listing = ("SELECT name FROM sqlite_master WHERE type='table'" if db.dialect.name == "sqlite"
                else "SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
     tables = {r[0] for r in query_df_rows(db, listing)}

@@ -74,6 +74,57 @@
 .trend-panel{margin-top:15px}
 @media(max-width:560px){.learning-card{gap:10px;padding:13px}.learning-priority{font-size:8px}.learning-card h3{font-size:12px}}
 
+/* Accounts, saved vacancies, and in-site support */
+.topbar-actions{display:flex;align-items:center;gap:18px}
+.account-button,.outline-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #e0e7dc;background:#fff;color:#26383b;border-radius:999px;padding:9px 13px;font:700 11px Manrope,sans-serif;cursor:pointer}
+.account-button:hover,.outline-button:hover{border-color:#a9d94e;background:#f8fced}
+.favorite-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #e4e9e2;background:#fff;border-radius:8px;padding:9px 11px;color:#627176;font:650 10px Manrope,sans-serif;cursor:pointer}
+.favorite-button:hover,.favorite-button.is-favorite{border-color:#d8eab7;color:#719a31;background:#f5faed}
+.favorite-card .vacancy-main{flex:1}
+.account-page{padding-bottom:24px}
+.account-heading{margin-top:38px}
+.account-heading .outline-button{margin-bottom:5px}
+.account-section-title{display:flex;align-items:end;justify-content:space-between;margin:38px 0 12px}
+.account-section-title h3{font-size:18px;margin:0 0 5px;letter-spacing:-.4px}
+.account-section-title p{margin:0;font-size:11px;color:#718084}
+.account-section-title>span{font-size:10px;font-weight:750;color:#7d9e42}
+.status-select-label,.note-field{display:grid;gap:7px;font-size:10px;color:#879397;font-weight:700}
+.status-select-label select,.note-field textarea{border:1px solid #e4e9e2;border-radius:8px;background:#fbfcfa;color:#344247;padding:10px;font:500 11px Manrope,sans-serif;min-width:170px}
+.note-field{margin-top:16px;max-width:520px}
+.note-field textarea{resize:vertical;min-height:55px}
+.remove-favorite{border:0;background:transparent;color:#9a6654;text-decoration:underline;text-underline-offset:3px;font:600 10px Manrope,sans-serif;cursor:pointer}
+.modal-backdrop{position:fixed;inset:0;z-index:30;background:#101a1db3;display:grid;place-items:center;padding:20px}
+.auth-dialog{position:relative;width:min(100%,430px);border:1px solid #e4e9e2;border-radius:20px;background:#fff;padding:34px;box-shadow:0 24px 70px #07131240}
+.auth-dialog h2{font-size:26px;letter-spacing:-1px;margin:13px 0 6px}
+.auth-dialog>p{margin:0 0 20px;color:#718084;font-size:12px;line-height:1.7}
+.auth-dialog form{display:grid;gap:13px}
+.auth-dialog form label{display:grid;gap:7px;color:#536267;font-size:11px;font-weight:700}
+.auth-dialog input{width:100%;height:42px;border:1px solid #e0e7dc;border-radius:8px;background:#fbfcfa;padding:0 12px;color:#142126;font:500 12px Manrope,sans-serif}
+.auth-dialog input:focus,.support-panel textarea:focus{outline:2px solid #c8f169;outline-offset:1px}
+.auth-submit{width:100%;justify-content:center;margin-top:4px}
+.auth-submit:disabled{opacity:.6;cursor:wait}
+.auth-switch{display:block;margin:16px auto 0;border:0;background:transparent;color:#628d25;font:700 11px Manrope,sans-serif;cursor:pointer}
+.icon-button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#657276;cursor:pointer}
+.icon-button:hover{background:#f2f5ef}
+.modal-close{position:absolute;right:18px;top:18px}
+.support-launcher{position:fixed;right:24px;bottom:22px;z-index:15;width:54px;height:54px;border:0;border-radius:50%;background:#142126;color:#c8f169;display:grid;place-items:center;box-shadow:0 10px 28px #101a1d36;cursor:pointer}
+.support-launcher:hover{transform:translateY(-2px);background:#263a3d}
+.support-panel{position:fixed;right:24px;bottom:88px;z-index:16;width:min(380px,calc(100vw - 32px));height:min(540px,calc(100vh - 115px));display:flex;flex-direction:column;background:#fff;border:1px solid #e1e8dc;border-radius:18px;box-shadow:0 18px 60px #11221f2b;overflow:hidden}
+.support-panel>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 17px;border-bottom:1px solid #edf0ea}
+.support-panel>header>div{display:grid;gap:4px}
+.support-panel>header strong{font-size:13px;color:#17282b}
+.support-panel>header small{font-size:10px;color:#879397}
+.support-messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:9px}
+.chat-bubble{max-width:88%;width:max-content;margin:0;padding:10px 12px;border-radius:12px;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-bubble.assistant{background:#f2f6ec;color:#334237;border-bottom-left-radius:4px}
+.chat-bubble.user{align-self:flex-end;background:#142126;color:#fff;border-bottom-right-radius:4px}
+.support-privacy{margin:0;padding:0 16px 8px;color:#9aa5a2;font-size:9px;line-height:1.4}
+.support-panel form{display:flex;align-items:end;gap:8px;padding:10px 12px 12px;border-top:1px solid #edf0ea}
+.support-panel textarea{flex:1;resize:none;border:1px solid #e0e7dc;border-radius:9px;padding:10px;color:#142126;font:500 11px Manrope,sans-serif}
+.support-panel form>button{width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:9px;background:#c8f169;color:#142126;cursor:pointer}
+.support-panel form>button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.topbar-actions{gap:9px}.topbar-actions .api-status{font-size:9px}.account-button{padding:8px 9px;font-size:10px}.support-launcher{right:16px;bottom:16px}.support-panel{right:16px;bottom:80px}.account-section-title{align-items:start;gap:12px;flex-direction:column}.account-heading{align-items:center}.status-select-label select{min-width:0}.auth-dialog{padding:28px 22px}}
+
 .subheading{margin-top:24px!important}
 .issue-line{display:flex;justify-content:space-between;gap:15px;padding:9px 0;border-bottom:1px solid #f0f2ee;font-size:11px;color:#536267}
 .issue-line b{color:#142126}

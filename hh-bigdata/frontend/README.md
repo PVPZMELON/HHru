@@ -22,10 +22,13 @@ uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Если frontend и backend работают на разных origins, задайте backend-переменную `FRONTEND_ORIGINS=http://127.0.0.1:5173`.
+Для авторизации frontend отправляет HTTP-only cookie с `credentials: include`; на production включите HTTPS и разрешите
+точный домен frontend в CORS (`FRONTEND_ORIGINS`).
 
 ## Переменные
 
 - `VITE_API_BASE_URL` — публичный адрес backend API. Здесь нельзя хранить пароли, DB URL или токен hh.ru: все переменные с префиксом `VITE_` доступны браузеру.
+- Ключ Qwen настраивается только на backend через `QWEN_API_KEY`; не добавляйте его в переменные `VITE_*`.
 
 ## Текущее ограничение
 
