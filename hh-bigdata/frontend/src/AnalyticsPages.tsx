@@ -11,18 +11,32 @@ type RegionsData = { sample: { vacancies: number; regions: number }; salary_basi
 
 export type SharedFilters = { region: string; dateFrom: string; dateTo: string }
 
+const ANALYTICS_CACHE_TTL = 3 * 60 * 1000
+const analyticsCache = new Map<string, { data: unknown; updatedAt: number }>()
+
 function useAnalytics<T>(endpoint: string, filters: SharedFilters) {
-  const [data, setData] = useState<T | null>(null)
+  const params = new URLSearchParams()
+  if (filters.region) params.append('region', filters.region)
+  if (filters.dateFrom) params.set('date_from', filters.dateFrom)
+  if (filters.dateTo) params.set('date_to', filters.dateTo)
+  const url = `${API_BASE}${endpoint}${params.size ? `?${params.toString()}` : ''}`
+  const cached = analyticsCache.get(url)
+  const [data, setData] = useState<T | null>(() => cached ? cached.data as T : null)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !cached || Date.now() - cached.updatedAt >= ANALYTICS_CACHE_TTL)
+
   useEffect(() => {
+    const existing = analyticsCache.get(url)
+    if (existing && Date.now() - existing.updatedAt < ANALYTICS_CACHE_TTL) {
+      setData(existing.data as T)
+      setError('')
+      setLoading(false)
+      return
+    }
+
     const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (filters.region) params.append('region', filters.region)
-    if (filters.dateFrom) params.set('date_from', filters.dateFrom)
-    if (filters.dateTo) params.set('date_to', filters.dateTo)
-    setLoading(true)
-    fetch(`${API_BASE}${endpoint}${params.size ? `?${params}` : ''}`, { signal: controller.signal })
+    setLoading(!existing)
+    fetch(url, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) {
           const body = await response.json().catch(() => null)
@@ -30,14 +44,19 @@ function useAnalytics<T>(endpoint: string, filters: SharedFilters) {
         }
         return response.json() as Promise<T>
       })
-      .then(value => { setData(value); setError('') })
+      .then(value => {
+        analyticsCache.set(url, { data: value, updatedAt: Date.now() })
+        setData(value)
+        setError('')
+      })
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+
     return () => controller.abort()
-  }, [endpoint, filters.region, filters.dateFrom, filters.dateTo])
+  }, [url])
+
   return { data, error, loading }
 }
-
 const fmt = (value: number | null | undefined, currency = 'RUB') => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(value) + (currency === 'RUB' ? ' ₽' : ` ${currency}`)
 const pct = (value: number | null | undefined) => value == null ? '—' : `${(value * 100).toFixed(1).replace('.', ',')}%`
 const formatDate = (value: string) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
