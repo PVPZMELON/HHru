@@ -14,6 +14,9 @@ export type SharedFilters = { region: string; dateFrom: string; dateTo: string }
 const ANALYTICS_CACHE_TTL = 3 * 60 * 1000
 const analyticsCache = new Map<string, { data: unknown; updatedAt: number }>()
 
+const ANALYTICS_CACHE_TTL = 3 * 60 * 1000
+const analyticsCache = new Map<string, { data: unknown; updatedAt: number }>()
+
 function useAnalytics<T>(endpoint: string, filters: SharedFilters) {
   const params = new URLSearchParams()
   if (filters.region) params.append('region', filters.region)
