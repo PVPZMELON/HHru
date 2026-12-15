@@ -5,7 +5,7 @@ import type { SharedFilters } from './AnalyticsPages'
 const SalaryPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SalaryPage })))
 const SkillsPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SkillsPage })))
 const GeographyPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.GeographyPage })))
-const RegionClustersPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.RegionClustersPage })))
+const RegionClustersPage = lazy(() => import('./RegionClustersPage'))
 const ForecastPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.ForecastPage })))
 const LearningPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.LearningPage })))
 const QualityPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.QualityPage })))
