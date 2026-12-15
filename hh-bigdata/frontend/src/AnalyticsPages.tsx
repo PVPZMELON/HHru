@@ -111,12 +111,35 @@ type ForecastData = {
   skill_trends: Array<{ skill: string; share_previous: number; share_recent: number; change_pp: number; count_previous: number; count_recent: number }>
 }
 
-export function ForecastPage({ filters }: { filters: SharedFilters }) {
+
+function ForecastChart({ history, forecast }: { history: ForecastData['forecast']['history']; forecast: ForecastData['forecast']['items'] }) {
+  const actual = history.slice(-14)
+  const allValues = [...actual.map(item => item.count), ...forecast.map(item => item.value), ...forecast.map(item => item.high)]
+  if (!allValues.length) return null
+  const max = Math.max(...allValues, 1)
+  const width = 560
+  const x = (index: number) => 40 + index * width / Math.max(actual.length + forecast.length - 1, 1)
+  const y = (value: number) => 190 - value / max * 155
+  const actualPoints = actual.map((item, index) => x(index) + ',' + y(item.count)).join(' ')
+  const forecastPoints = forecast.map((item, index) => x(actual.length - 1 + index) + ',' + y(item.value)).join(' ')
+  const upper = forecast.map((item, index) => x(actual.length - 1 + index) + ',' + y(item.high))
+  const lower = forecast.map((item, index) => x(actual.length - 1 + index) + ',' + y(item.low)).reverse()
+  return <svg viewBox="0 0 620 230" role="img" aria-label="История и прогноз числа публикаций" className="analytics-line-chart">
+    <line x1="40" y1="190" x2="600" y2="190" stroke="#dfe6dc"/><line x1="40" y1="20" x2="40" y2="190" stroke="#dfe6dc"/>
+    {forecast.length > 0 && <polygon points={[...upper, ...lower].join(' ')} fill="#c8e39b" opacity=".42"/>}
+    <polyline points={actualPoints} fill="none" stroke="#668d35" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+    <polyline points={forecastPoints} fill="none" stroke="#d39a45" strokeWidth="3" strokeDasharray="6 5" strokeLinejoin="round" strokeLinecap="round"/>
+    <text x="42" y="215" fontSize="10" fill="currentColor">Факт</text><line x1="75" y1="211" x2="105" y2="211" stroke="#668d35" strokeWidth="3"/>
+    <text x="125" y="215" fontSize="10" fill="currentColor">Прогноз</text><line x1="180" y1="211" x2="210" y2="211" stroke="#d39a45" strokeWidth="3" strokeDasharray="5 4"/>
+    <text x="235" y="215" fontSize="10" fill="currentColor">Диапазон неопределённости</text>
+  </svg>
+}
+\nexport function ForecastPage({ filters }: { filters: SharedFilters }) {
   const { data, error, loading } = useAnalytics<ForecastData>('/api/v1/analytics/forecast', filters)
   return <section className="analytics-page"><header className="section-heading"><div><span className="eyebrow">ДИНАМИКА И ТРЕНДЫ</span><h2>Прогноз рынка</h2><p>Оценка ежедневного потока публикаций и изменения спроса на навыки.</p></div></header>
     <State loading={loading} error={error} empty={!loading && !error && !data?.sample.vacancies}/>
     {data && <><div className="analytics-note">В выборке {data.sample.vacancies} вакансий · история охватывает {data.sample.days} дней. Прогноз относится к данным проекта, а не ко всему рынку.</div>
-      {!data.forecast.available ? <p className="empty-panel">Прогноз пока недоступен: {data.forecast.reason}. Продолжайте регулярно собирать вакансии, чтобы накопить историю.</p> : <><div className="kpi-grid analytics-kpis"><Metric label={`ПРОГНОЗ НА ${data.forecast.horizon_days} ДНЕЙ`} value={Math.round(data.forecast.items.reduce((sum, item) => sum + item.value, 0)).toLocaleString('ru-RU')}/><Metric label="СРЕДНЯЯ ОШИБКА (MAE)" value={data.forecast.backtest ? data.forecast.backtest.mae.toFixed(1).replace('.', ',') : '—'} note={`Вакансий в день · проверка на ${data.forecast.backtest?.holdout_days ?? '—'} днях; меньше — точнее`}/><Metric label="СРАВНЕНИЕ С ПРОСТЫМ ПРОГНОЗОМ" value={data.forecast.backtest?.naive_mae == null ? '—' : data.forecast.backtest.better_than_naive ? 'Лучше' : 'Не лучше'} note={data.forecast.backtest?.naive_mae == null ? 'Недостаточно данных для сравнения' : `MAE простой модели: ${data.forecast.backtest.naive_mae.toFixed(1).replace('.', ',')} вакансий в день`}/></div><article className="analytics-panel"><h3>История публикаций и прогноз</h3><p className="analytics-footnote">Факт — уже опубликованные вакансии. Прогнозный диапазон показывает возможные нижнее и верхнее значения, а не гарантию.</p><div className="analytics-table-wrap"><table><thead><tr><th>Дата</th><th>Факт / прогноз</th><th>Нижняя граница</th><th>Верхняя граница</th></tr></thead><tbody>{data.forecast.history.slice(-14).map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.count}</td><td>—</td><td>—</td></tr>)}{data.forecast.items.map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{Math.round(row.value)}</td><td>{Math.round(row.low)}</td><td>{Math.round(row.high)}</td></tr>)}</tbody></table></div></article></>}
+      {!data.forecast.available ? <p className="empty-panel">Прогноз пока недоступен: {data.forecast.reason}. Продолжайте регулярно собирать вакансии, чтобы накопить историю.</p> : <><div className="kpi-grid analytics-kpis"><Metric label={`ПРОГНОЗ НА ${data.forecast.horizon_days} ДНЕЙ`} value={Math.round(data.forecast.items.reduce((sum, item) => sum + item.value, 0)).toLocaleString('ru-RU')}/><Metric label="СРЕДНЯЯ ОШИБКА (MAE)" value={data.forecast.backtest ? data.forecast.backtest.mae.toFixed(1).replace('.', ',') : '—'} note={`Вакансий в день · проверка на ${data.forecast.backtest?.holdout_days ?? '—'} днях; меньше — точнее`}/><Metric label="СРАВНЕНИЕ С ПРОСТЫМ ПРОГНОЗОМ" value={data.forecast.backtest?.naive_mae == null ? '—' : data.forecast.backtest.better_than_naive ? 'Лучше' : 'Не лучше'} note={data.forecast.backtest?.naive_mae == null ? 'Недостаточно данных для сравнения' : `MAE простой модели: ${data.forecast.backtest.naive_mae.toFixed(1).replace('.', ',')} вакансий в день`}/></div><article className="analytics-panel"><h3>История публикаций и прогноз</h3><ForecastChart history={data.forecast.history} forecast={data.forecast.items}/><p className="analytics-footnote">Факт — уже опубликованные вакансии. Прогнозный диапазон показывает возможные нижнее и верхнее значения, а не гарантию.</p><div className="analytics-table-wrap"><table><thead><tr><th>Дата</th><th>Факт / прогноз</th><th>Нижняя граница</th><th>Верхняя граница</th></tr></thead><tbody>{data.forecast.history.slice(-14).map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.count}</td><td>—</td><td>—</td></tr>)}{data.forecast.items.map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{Math.round(row.value)}</td><td>{Math.round(row.low)}</td><td>{Math.round(row.high)}</td></tr>)}</tbody></table></div></article></>}
       <article className="analytics-panel trend-panel"><h3>Изменение спроса на навыки</h3>{data.skill_trends.length ? <div className="analytics-table-wrap"><table><thead><tr><th>Навык</th><th>Предыдущий период</th><th>Последний период</th><th>Изменение, п.п.</th></tr></thead><tbody>{data.skill_trends.map(row => <tr key={row.skill}><td>{row.skill}</td><td>{pct(row.share_previous)}</td><td>{pct(row.share_recent)}</td><td>{row.change_pp > 0 ? '+' : ''}{row.change_pp.toFixed(1).replace('.', ',')}</td></tr>)}</tbody></table></div> : <p className="analytics-footnote">Тренд появится, когда в каждом из двух соседних 14-дневных периодов будет достаточно вакансий.</p>}</article>
     </>}
   </section>
