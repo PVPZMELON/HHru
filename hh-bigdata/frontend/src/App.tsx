@@ -5,6 +5,7 @@ import type { SharedFilters } from './AnalyticsPages'
 const SalaryPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SalaryPage })))
 const SkillsPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SkillsPage })))
 const GeographyPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.GeographyPage })))
+const RegionClustersPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.RegionClustersPage })))
 const ForecastPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.ForecastPage })))
 const LearningPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.LearningPage })))
 const QualityPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.QualityPage })))
@@ -18,7 +19,7 @@ import {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 type ApiState = 'checking' | 'online' | 'offline'
-type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Что выучить' | 'Прогноз' | 'Качество данных' | 'Личный кабинет'
+type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Кластеры регионов' | 'Что выучить' | 'Прогноз' | 'Качество данных' | 'Личный кабинет'
 type Account = { id: number; email: string; display_name: string | null }
 
 type Overview = {
@@ -55,6 +56,7 @@ const navigation: { label: Page; icon: typeof ChartNoAxesCombined }[] = [
   { label: 'Зарплаты', icon: Wallet },
   { label: 'Навыки', icon: Sparkles },
   { label: 'География', icon: MapPinned },
+  { label: 'Кластеры регионов', icon: ChartNoAxesCombined },
   { label: 'Что выучить', icon: GraduationCap },
   { label: 'Прогноз', icon: Activity },
   { label: 'Каталог вакансий', icon: BriefcaseBusiness },
@@ -352,6 +354,7 @@ function App() {
           {page === 'Зарплаты' && <SalaryPage filters={sharedFilters}/>}
           {page === 'Навыки' && <SkillsPage filters={sharedFilters}/>}
           {page === 'География' && <GeographyPage filters={sharedFilters}/>}
+          {page === 'Кластеры регионов' && <RegionClustersPage filters={sharedFilters}/>}
           {page === 'Прогноз' && <ForecastPage filters={sharedFilters}/>}
           {page === 'Что выучить' && <LearningPage filters={sharedFilters} onSearchSkill={(value) => { setSkill(value); setQuery(''); setPageNumber(1); setPage('Каталог вакансий') }}/>}
           {page === 'Качество данных' && <QualityPage/>}
