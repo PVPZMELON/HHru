@@ -9,7 +9,26 @@ type Data = { available: boolean; reason?: string; algorithm?: string; k?: numbe
 const money = (value: number | null) => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(value) + ' ₽'
 const percent = (value: number | null) => value == null ? '—' : (value * 100).toFixed(1).replace('.', ',') + '%'
 
-export default function RegionClustersPage({ filters }: { filters: Filters }) {
+
+function ClusterBars({ items }: { items: Item[] }) {
+  const max = Math.max(1, ...items.map(item => item.vacancies))
+  return <div className="analytics-bars">{[...items].sort((a, b) => b.vacancies - a.vacancies).map(item => <div className="analytics-bar-row" key={item.region}><span>{item.region}</span><div className="analytics-track"><i style={{ width: Math.max(2, item.vacancies / max * 100) + '%' }}/></div><b>{item.vacancies.toLocaleString('ru-RU')}</b></div>)}</div>
+}
+
+function ClusterScatter({ items }: { items: Item[] }) {
+  const valid = items.filter(item => item.salary_median != null && item.salary_reliable)
+  if (valid.length < 2) return <p className="analytics-footnote">Недостаточно регионов с надёжными зарплатными данными для диаграммы рассеяния.</p>
+  const maxX = Math.max(...valid.map(item => item.vacancies), 1)
+  const maxY = Math.max(...valid.map(item => item.salary_median ?? 0), 1)
+  const clusterCount = Math.max(...valid.map(item => item.cluster))
+  const labels = ['#668d35', '#d39a45', '#668ba7', '#9875a8']
+  return <svg viewBox="0 0 640 280" role="img" aria-label="Кластеры регионов: вакансии и медианная зарплата" className="analytics-scatter">
+    <line x1="52" y1="232" x2="620" y2="232" stroke="#dfe6dc"/><line x1="52" y1="20" x2="52" y2="232" stroke="#dfe6dc"/>
+    {valid.map(item => <g key={item.region}><circle cx={52 + item.vacancies / maxX * 540} cy={232 - (item.salary_median ?? 0) / maxY * 190} r="6" fill={labels[(item.cluster - 1) % labels.length]} opacity=".85"/><text x={60 + item.vacancies / maxX * 540} y={228 - (item.salary_median ?? 0) / maxY * 190} fontSize="10" fill="currentColor">{item.region}</text></g>)}
+    <text x="330" y="266" textAnchor="middle" fontSize="11" fill="currentColor">Количество вакансий →</text><text x="14" y="126" transform="rotate(-90 14 126)" textAnchor="middle" fontSize="11" fill="currentColor">Медианная зарплата →</text>
+  </svg>
+}
+\nexport default function RegionClustersPage({ filters }: { filters: Filters }) {
   const params = new URLSearchParams()
   if (filters.region) params.append('region', filters.region)
   if (filters.dateFrom) params.set('date_from', filters.dateFrom)
@@ -60,7 +79,7 @@ export default function RegionClustersPage({ filters }: { filters: Filters }) {
           <div className="cluster-region-list">{data.items.filter(item => item.cluster === cluster.cluster).map(item => <span key={item.region}>{item.region}</span>)}</div>
         </article>)}
       </div>
-      <article className="analytics-panel trend-panel"><h3>Распределение регионов по кластерам</h3>
+      <article className="analytics-panel trend-panel"><h3>Карта сходства регионов</h3><ClusterScatter items={data.items}/></article><article className="analytics-panel trend-panel"><h3>Сравнение регионов по числу вакансий</h3><ClusterBars items={data.items.slice(0, 15)}/></article>\n      <article className="analytics-panel trend-panel"><h3>Распределение регионов по кластерам</h3>
         <div className="analytics-table-wrap"><table><thead><tr><th>Регион</th><th>Кластер</th><th>Вакансий</th><th>Медиана зарплаты</th><th>Выборка зарплат</th><th>Доля с зарплатой</th></tr></thead>
           <tbody>{[...data.items].sort((a,b) => a.cluster-b.cluster || b.vacancies-a.vacancies).map(item => <tr key={item.region}><td>{item.region}</td><td>{item.cluster}</td><td>{item.vacancies}</td><td>{item.salary_reliable ? money(item.salary_median) : 'Малая выборка'}</td><td>{item.salary_sample}</td><td>{percent(item.salary_disclosure_share)}</td></tr>)}</tbody>
         </table></div>
