@@ -17,9 +17,11 @@ app = FastAPI(
 
 from .accounts import router as accounts_router  # noqa: E402
 from .support import router as support_router  # noqa: E402
+from .region_clustering import router as region_clustering_router  # noqa: E402
 
 app.include_router(accounts_router)
 app.include_router(support_router)
+app.include_router(region_clustering_router)
 
 _origins = [item.strip() for item in os.getenv("FRONTEND_ORIGINS", "").split(",") if item.strip()]
 if _origins:

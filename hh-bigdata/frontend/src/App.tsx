@@ -5,6 +5,7 @@ import type { SharedFilters } from './AnalyticsPages'
 const SalaryPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SalaryPage })))
 const SkillsPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.SkillsPage })))
 const GeographyPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.GeographyPage })))
+const RegionClustersPage = lazy(() => import('./RegionClustersPage'))
 const ForecastPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.ForecastPage })))
 const LearningPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.LearningPage })))
 const QualityPage = lazy(() => import('./AnalyticsPages').then(module => ({ default: module.QualityPage })))
@@ -18,7 +19,7 @@ import {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 type ApiState = 'checking' | 'online' | 'offline'
-type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Что выучить' | 'Прогноз' | 'Качество данных' | 'Личный кабинет'
+type Page = 'Обзор' | 'Каталог вакансий' | 'Зарплаты' | 'Навыки' | 'География' | 'Кластеры регионов' | 'Что выучить' | 'Прогноз' | 'Качество данных' | 'Личный кабинет'
 type Account = { id: number; email: string; display_name: string | null }
 
 type Overview = {
@@ -55,6 +56,7 @@ const navigation: { label: Page; icon: typeof ChartNoAxesCombined }[] = [
   { label: 'Зарплаты', icon: Wallet },
   { label: 'Навыки', icon: Sparkles },
   { label: 'География', icon: MapPinned },
+  { label: 'Кластеры регионов', icon: ChartNoAxesCombined },
   { label: 'Что выучить', icon: GraduationCap },
   { label: 'Прогноз', icon: Activity },
   { label: 'Каталог вакансий', icon: BriefcaseBusiness },
@@ -352,13 +354,14 @@ function App() {
           {page === 'Зарплаты' && <SalaryPage filters={sharedFilters}/>}
           {page === 'Навыки' && <SkillsPage filters={sharedFilters}/>}
           {page === 'География' && <GeographyPage filters={sharedFilters}/>}
+          {page === 'Кластеры регионов' && <RegionClustersPage filters={sharedFilters}/>}
           {page === 'Прогноз' && <ForecastPage filters={sharedFilters}/>}
           {page === 'Что выучить' && <LearningPage filters={sharedFilters} onSearchSkill={(value) => { setSkill(value); setQuery(''); setPageNumber(1); setPage('Каталог вакансий') }}/>}
           {page === 'Качество данных' && <QualityPage/>}
         </Suspense>
         {page === 'Личный кабинет' && account && <section className="account-page"><header className="section-heading account-heading"><div><span className="eyebrow">ВАШ ПРОФИЛЬ</span><h2>{account.display_name || 'Личный кабинет'}</h2><p>{account.email}</p></div><button className="outline-button" onClick={() => void logout()}><LogOut size={15}/> Выйти</button></header>{accountError && <p className="error-panel">{accountError}</p>}{actionNotice && <p className="success-note" role="status">{actionNotice}</p>}<section className="saved-searches"><div className="account-section-title"><div><h3>Сохранённые поиски</h3><p>Быстро возвращайтесь к интересующим условиям поиска.</p></div><span>{savedSearches.length} из 20</span></div>{savedSearches.length ? <div className="saved-search-list">{savedSearches.map((item) => <article className="saved-search-card" key={item.id}><div><strong>{item.name}</strong><small>{[item.region, item.search_text, item.skill && `Навык: ${item.skill}`].filter(Boolean).join(' · ') || 'Все вакансии'}{item.salary_only ? ' · Только с зарплатой' : ''}</small></div><button className="outline-button" onClick={() => applySavedSearch(item)}>Открыть</button><button className="remove-favorite" onClick={() => void removeSavedSearch(item.id)}>Удалить</button></article>)}</div> : <p className="empty-panel">Сохраните условия в каталоге, чтобы открыть такой поиск позже.</p>}</section><div className="account-section-title"><div><h3>Мои вакансии</h3><p>Сохраняйте интересные объявления и отмечайте этап отклика.</p></div><span>{favoriteItems.length} в избранном</span></div>{accountLoading ? <p className="loading-note">Загружаем избранное…</p> : favoriteItems.length === 0 ? <p className="empty-panel">Пока нет сохранённых вакансий. Добавьте интересные объявления в избранное из каталога.</p> : <div className="catalog-results">{favoriteItems.map((item) => <article className="vacancy-card favorite-card" key={item.id}><div className="vacancy-main"><div className="vacancy-meta"><span>{item.region_name ?? 'Регион не указан'}</span><span>{item.experience ?? 'Опыт не указан'}</span></div><h3>{item.title}</h3><p className="vacancy-employer">{item.employer_name ?? 'Работодатель не указан'}{item.employment ? ` · ${item.employment}` : ''}</p><div className="skill-tags">{item.skills.slice(0, 6).map((name) => <span key={name}>{name}</span>)}</div><label className="note-field">Моя заметка<textarea defaultValue={item.note ?? ''} maxLength={1000} placeholder="Например: откликнуться до пятницы" onBlur={(event) => void updateFavorite(item, item.status, event.currentTarget.value)}/></label></div><div className="vacancy-side"><label className="status-select-label">Статус отклика<select value={item.status} onChange={(event) => void updateFavorite(item, event.target.value as FavoriteVacancy['status'], item.note ?? '')}><option value="saved">Сохранено</option><option value="planned">Планирую отклик</option><option value="applied">Откликнулся</option><option value="interview">Собеседование</option><option value="offer">Получил оффер</option><option value="rejected">Отказ</option></select></label>{item.url && <a href={item.url} target="_blank" rel="noreferrer">Открыть на hh.ru <ArrowUpRight size={14}/></a>}<button className="remove-favorite" onClick={() => void toggleFavorite(item.id)}>Убрать из избранного</button></div></article>)}</div>}</section>}
         {page === 'Личный кабинет' && !account && <section className="account-page"><p className="empty-panel">Войдите, чтобы открыть личный кабинет.</p><button className="primary-button" onClick={() => setAuthOpen(true)}>Войти</button></section>}
-        {!['Обзор', 'Каталог вакансий', 'Зарплаты', 'Навыки', 'География', 'Прогноз', 'Что выучить', 'Качество данных', 'Личный кабинет'].includes(page) && <section className="coming-soon"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h2>{page}</h2><p>Этот раздел подключается к серверным данным. Пока можно исследовать реальные вакансии и базовые аналитические показатели.</p><button className="primary-button" onClick={() => setPage('Каталог вакансий')}>Перейти к вакансиям <ArrowUpRight size={17}/></button></section>}
+        {!['Обзор', 'Каталог вакансий', 'Зарплаты', 'Навыки', 'География', 'Кластеры регионов', 'Прогноз', 'Что выучить', 'Качество данных', 'Личный кабинет'].includes(page) && <section className="coming-soon"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h2>{page}</h2><p>Этот раздел подключается к серверным данным. Пока можно исследовать реальные вакансии и базовые аналитические показатели.</p><button className="primary-button" onClick={() => setPage('Каталог вакансий')}>Перейти к вакансиям <ArrowUpRight size={17}/></button></section>}
         <footer className="footer"><span>HHRU MARKET INTELLIGENCE</span><span>Данные → Аналитика → Решения</span></footer>
       </main>
     {authOpen && <AuthDialog apiBase={API_BASE} onClose={() => setAuthOpen(false)} onAuthenticated={(user) => { setAccount(user); setAuthOpen(false); void loadFavorites().catch(() => undefined) }}/>}
