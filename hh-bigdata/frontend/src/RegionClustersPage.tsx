@@ -20,7 +20,6 @@ function ClusterScatter({ items }: { items: Item[] }) {
   if (valid.length < 2) return <p className="analytics-footnote">Недостаточно регионов с надёжными зарплатными данными для диаграммы рассеяния.</p>
   const maxX = Math.max(...valid.map(item => item.vacancies), 1)
   const maxY = Math.max(...valid.map(item => item.salary_median ?? 0), 1)
-  const clusterCount = Math.max(...valid.map(item => item.cluster))
   const labels = ['#668d35', '#d39a45', '#668ba7', '#9875a8']
   return <svg viewBox="0 0 640 280" role="img" aria-label="Кластеры регионов: вакансии и медианная зарплата" className="analytics-scatter">
     <line x1="52" y1="232" x2="620" y2="232" stroke="#dfe6dc"/><line x1="52" y1="20" x2="52" y2="232" stroke="#dfe6dc"/>
