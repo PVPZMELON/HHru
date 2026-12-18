@@ -20,7 +20,6 @@ function ClusterScatter({ items }: { items: Item[] }) {
   if (valid.length < 2) return <p className="analytics-footnote">Недостаточно регионов с надёжными зарплатными данными для диаграммы рассеяния.</p>
   const maxX = Math.max(...valid.map(item => item.vacancies), 1)
   const maxY = Math.max(...valid.map(item => item.salary_median ?? 0), 1)
-  const clusterCount = Math.max(...valid.map(item => item.cluster))
   const labels = ['#668d35', '#d39a45', '#668ba7', '#9875a8']
   return <svg viewBox="0 0 640 280" role="img" aria-label="Кластеры регионов: вакансии и медианная зарплата" className="analytics-scatter">
     <line x1="52" y1="232" x2="620" y2="232" stroke="#dfe6dc"/><line x1="52" y1="20" x2="52" y2="232" stroke="#dfe6dc"/>
@@ -28,7 +27,7 @@ function ClusterScatter({ items }: { items: Item[] }) {
     <text x="330" y="266" textAnchor="middle" fontSize="11" fill="currentColor">Количество вакансий →</text><text x="14" y="126" transform="rotate(-90 14 126)" textAnchor="middle" fontSize="11" fill="currentColor">Медианная зарплата →</text>
   </svg>
 }
-\nexport default function RegionClustersPage({ filters }: { filters: Filters }) {
+export default function RegionClustersPage({ filters }: { filters: Filters }) {
   const params = new URLSearchParams()
   if (filters.region) params.append('region', filters.region)
   if (filters.dateFrom) params.set('date_from', filters.dateFrom)
