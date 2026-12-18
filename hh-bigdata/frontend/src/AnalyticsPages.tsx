@@ -134,7 +134,7 @@ function ForecastChart({ history, forecast }: { history: ForecastData['forecast'
     <text x="235" y="215" fontSize="10" fill="currentColor">Диапазон неопределённости</text>
   </svg>
 }
-\nexport function ForecastPage({ filters }: { filters: SharedFilters }) {
+export function ForecastPage({ filters }: { filters: SharedFilters }) {
   const { data, error, loading } = useAnalytics<ForecastData>('/api/v1/analytics/forecast', filters)
   return <section className="analytics-page"><header className="section-heading"><div><span className="eyebrow">ДИНАМИКА И ТРЕНДЫ</span><h2>Прогноз рынка</h2><p>Оценка ежедневного потока публикаций и изменения спроса на навыки.</p></div></header>
     <State loading={loading} error={error} empty={!loading && !error && !data?.sample.vacancies}/>
