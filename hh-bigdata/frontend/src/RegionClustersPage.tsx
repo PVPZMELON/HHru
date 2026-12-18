@@ -28,7 +28,7 @@ function ClusterScatter({ items }: { items: Item[] }) {
     <text x="330" y="266" textAnchor="middle" fontSize="11" fill="currentColor">Количество вакансий →</text><text x="14" y="126" transform="rotate(-90 14 126)" textAnchor="middle" fontSize="11" fill="currentColor">Медианная зарплата →</text>
   </svg>
 }
-\nexport default function RegionClustersPage({ filters }: { filters: Filters }) {
+export default function RegionClustersPage({ filters }: { filters: Filters }) {
   const params = new URLSearchParams()
   if (filters.region) params.append('region', filters.region)
   if (filters.dateFrom) params.set('date_from', filters.dateFrom)
